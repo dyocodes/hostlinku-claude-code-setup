@@ -5,66 +5,72 @@
 
 **English** | [Bahasa Indonesia](README.id.md) | [日本語](README.ja.md) | [简体中文](README.zh-CN.md)
 
-Ready-to-use configuration templates and a connection verifier for running **Claude Code** (CLI, VS Code, and JetBrains) on [Hostlinku](https://hostlinku.com) via `POST /v1/messages` and `/v1/messages/count_tokens`.
+Configuration templates, Bash/PowerShell helpers, and a connection verifier for running **Claude Code** (CLI, VS Code, and JetBrains) on [Hostlinku](https://hostlinku.com) via `POST /v1/messages` and free `POST /v1/messages/count_tokens`.
 
-## Quick setup (CLI)
+## One-line launcher (`setup.hostlinku.com`)
 
-1. If you previously logged into Claude Code with an Anthropic/Claude OAuth account, run `claude` and type `/logout` so saved OAuth credentials do not override your gateway settings.
-2. Put your key into `~/.claude/settings.json` (global) or `.claude/settings.local.json` (project-only, gitignored). Ready-made templates are in [`configs/`](configs/):
+```bash
+# macOS / Linux / WSL
+curl -fsSL https://setup.hostlinku.com/claudecode.sh | bash
+# Then export HOSTLINKU_API_KEY and launch: ~/.hostlinku/claude
+```
 
-   - [`configs/settings.economy.json`](configs/settings.economy.json) — Economy Service Mode (`claude-sonnet-4-6`, `claude-opus-4-6`, `claude-haiku-4-5`)
-   - [`configs/settings.performance.json`](configs/settings.performance.json) — Performance Service Mode (`claude-sonnet-5-5`, `claude-opus-4-8`, `claude-haiku-5-5`)
+```powershell
+# Windows PowerShell
+irm https://setup.hostlinku.com/claudecode.ps1 | iex
+```
 
-   Or export in your shell using [`scripts/export-env.sh`](scripts/export-env.sh):
+## Manual templates (`configs/`)
 
-   ```bash
-   export ANTHROPIC_BASE_URL=https://api.hostlinku.com
-   export ANTHROPIC_AUTH_TOKEN=sk-your-api-key
-   export ANTHROPIC_DEFAULT_SONNET_MODEL=claude-sonnet-4-6
-   export ANTHROPIC_DEFAULT_OPUS_MODEL=claude-opus-4-6
-   export ANTHROPIC_DEFAULT_HAIKU_MODEL=claude-haiku-4-5
-   claude
-   ```
+One active API key from [Console → API Keys](https://console.hostlinku.cloud/api-keys/) accesses both **Performance** and **Dedicated** models. Copy one template into `~/.claude/settings.json` (global) or `.claude/settings.local.json` (project-local, gitignored):
 
-   **Important:** `ANTHROPIC_BASE_URL` has **no `/v1` suffix** (`settings.json` values take precedence over shell exports).
+- [`configs/settings.performance.json`](configs/settings.performance.json) — `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5`
+- [`configs/settings.flagship-5-6.json`](configs/settings.flagship-5-6.json) — `claude-opus-5-6`, `claude-sonnet-5-6`, `claude-haiku-5-5`
+- [`configs/settings.dedicated-deepseek.json`](configs/settings.dedicated-deepseek.json) — Dedicated direct GPU lane (`deepseek-v4-1-flash-hyper`, `deepseek-v4-1-flash-fast`, `deepseek-v4-1-flash`)
+- [`configs/vscode-settings.json`](configs/vscode-settings.json) — VS Code extension (`claudeCode.environmentVariables`)
 
-3. Verify your key before starting a coding session (no dependencies, Node.js ≥ 18):
+Or source the shell helpers (they clear conflicting `ANTHROPIC_API_KEY` / OAuth / Bedrock / Vertex / Foundry env vars automatically):
 
-   ```bash
-   HOSTLINKU_API_KEY=sk-your-api-key node scripts/verify-claude-code.mjs
-   ```
+```bash
+HOSTLINKU_API_KEY=sk-your-api-key source scripts/export-env.sh
+claude
+```
 
-4. Inside `claude`, run `/status` and confirm the API Base URL shows `https://api.hostlinku.com`.
+```powershell
+$env:HOSTLINKU_API_KEY = "sk-your-api-key"
+. .\scripts\export-env.ps1
+claude
+```
 
-## VS Code & JetBrains extensions
+**Important:** `ANTHROPIC_BASE_URL` has **no `/v1` suffix**. If you previously logged into Anthropic OAuth, run `/logout` inside `claude` first.
 
-The IDE extensions check environment settings independently. Copy [`configs/vscode-settings.json`](configs/vscode-settings.json) into your VS Code User/Workspace `settings.json` under `claudeCode.environmentVariables`. For JetBrains, add the same environment variables in **Settings → Tools → Claude Code → Environment variables**.
+## Verify your connection
 
-## Prompt caching, 1M context auto-compact & Service Modes
+```bash
+# Free token-count check (no USD charge; verifies 1M context auto-compact)
+HOSTLINKU_API_KEY=sk-your-api-key node scripts/verify-claude-code.mjs --count-only
 
-- **Prompt caching & auto-compact:** Hostlinku passes `cache_control` blocks transparently and supports free token counting via `POST /v1/messages/count_tokens`, keeping Claude Code's prompt caching and 1M context auto-compact working out of the box.
-- **Service Mode compatibility:**
-  - **Economy** keys support Claude models (`claude-sonnet-4-6`, `claude-opus-4-6`, `claude-haiku-4-5`, etc.).
-  - **Performance** and **Dedicated** keys support Claude models as well as compatible domestic models (such as `deepseek-v4-1-flash-hyper`, `deepseek-v4-1-flash`).
-  - GPT models are not supported in Claude Code — use Codex CLI or `/v1/responses` instead.
-- **Check exact slugs for your key:** `curl -H "Authorization: Bearer $HOSTLINKU_API_KEY" https://api.hostlinku.com/v1/models`
+# Full check (count_tokens + minimal /v1/messages call)
+HOSTLINKU_API_KEY=sk-your-api-key node scripts/verify-claude-code.mjs
+```
+
+Inside `claude`, run `/status` and verify the API Base URL displays `https://api.hostlinku.com`.
 
 ## Troubleshooting
 
 | Symptom | Cause & Fix |
 |---|---|
-| `401 authentication_error` with valid key | Saved Claude OAuth session overrides `ANTHROPIC_AUTH_TOKEN`. Run `/logout` in `claude` and restart. |
-| `404 MODEL_NOT_FOUND` | One of `ANTHROPIC_DEFAULT_{SONNET,OPUS,HAIKU}_MODEL` is unset or uses a slug not in your key's Service Mode. |
-| `400 max_tokens exceeds limit` | Set `CLAUDE_CODE_MAX_OUTPUT_TOKENS=32000` (or match the model's `maxOutputTokens` from `/v1/models`). |
-| `unrecognized_model` warning on domestic models | Normal when mapping aliases to non-Claude models (e.g. DeepSeek V4); Claude Code assumes a 200k window. |
+| `401 authentication_error` | Saved Claude OAuth session overrides `ANTHROPIC_AUTH_TOKEN`. Run `/logout` and restart. |
+| `404` on every call | Remove `/v1` from `ANTHROPIC_BASE_URL`. |
+| `404 MODEL_NOT_FOUND` | Alias uses a retired or misspelled slug. Verify via `GET /v1/models`. |
+| Output limit error | Set `CLAUDE_CODE_MAX_OUTPUT_TOKENS` within the model's `maxOutputTokens`. |
 
 ## Links
 
-- Claude Code Integration Guide: <https://docs.hostlinku.com/en/integrations/claude-code>
-- Prompt Caching Guide: <https://docs.hostlinku.com/en/prompt-caching>
-- API Examples: <https://github.com/dyocodes/hostlinku-api-examples>
-- Console: <https://console.hostlinku.com>
+- Claude Code docs: <https://docs.hostlinku.com/integrations/claude-code>
+- Multi-IDE & CLI setup hub: <https://github.com/dyocodes/hostlinku-ide-setup>
+- Live Status: <https://status.hostlinku.com>
 
 ## License
 
-[MIT](LICENSE). Templates contain no secrets; never commit real API keys.
+[MIT](LICENSE)

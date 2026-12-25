@@ -1,0 +1,9 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://api.hostlinku.com",
+    "ANTHROPIC_AUTH_TOKEN": "sk-your-api-key",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "deepseek-v4-1-flash-hyper",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "deepseek-v4-1-flash-fast",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "deepseek-v4-1-flash"
+  }
+}
